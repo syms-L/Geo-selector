@@ -1,0 +1,5 @@
+{
+  "name": "GeoGrid Selector",
+  "description": "A world map application with a coordinate grid system for selecting and managing specific geographic regions based on GeoJSON filenames.",
+  "requestFramePermissions": []
+}
