@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect } from 'react';
-import { extractBaseName } from '../utils/gridHelper';
+import { extractBaseName, parseBaseName } from '../utils/gridHelper';
 import { InteractionMode } from '../App';
 
 interface SidebarProps {
@@ -63,6 +63,62 @@ const Sidebar: React.FC<SidebarProps> = ({
     } else {
         onUpdateExtension(extInput);
     }
+  };
+
+  const handleExportGeoJSON = () => {
+    if (selectedBaseIds.size === 0) {
+      alert('Please select at least one region first!');
+      return;
+    }
+
+    let minLon = Infinity;
+    let maxLon = -Infinity;
+    let minLat = Infinity;
+    let maxLat = -Infinity;
+
+    selectedBaseIds.forEach(id => {
+      const cell = parseBaseName(id);
+      if (cell) {
+        minLon = Math.min(minLon, cell.lonStart, cell.lonEnd);
+        maxLon = Math.max(maxLon, cell.lonStart, cell.lonEnd);
+        minLat = Math.min(minLat, cell.latStart, cell.latEnd);
+        maxLat = Math.max(maxLat, cell.latStart, cell.latEnd);
+      }
+    });
+
+    const geojson = {
+      type: "FeatureCollection",
+      features: [
+        {
+          type: "Feature",
+          properties: {
+            name: "Selection Bounding Box",
+            count: selectedBaseIds.size,
+            minLon, maxLon, minLat, maxLat
+          },
+          geometry: {
+            type: "Polygon",
+            coordinates: [[
+              [minLon, minLat],
+              [maxLon, minLat],
+              [maxLon, maxLat],
+              [minLon, maxLat],
+              [minLon, minLat]
+            ]]
+          }
+        }
+      ]
+    };
+
+    const blob = new Blob([JSON.stringify(geojson, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `bbox_export_${new Date().getTime()}.geojson`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -152,6 +208,15 @@ const Sidebar: React.FC<SidebarProps> = ({
           className="col-span-2 bg-emerald-600 hover:bg-emerald-500 text-white py-3 px-4 rounded-xl font-bold transition-all shadow-lg text-sm"
         >
           Apply Changes
+        </button>
+        <button
+          onClick={handleExportGeoJSON}
+          className="col-span-2 bg-slate-700 hover:bg-slate-600 text-white py-3 px-4 rounded-xl font-bold transition-all shadow-lg text-sm flex items-center justify-center gap-2"
+        >
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          Export BBox GeoJSON
         </button>
         <button
           onClick={() => {

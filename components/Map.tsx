@@ -234,17 +234,20 @@ const Map: React.FC<MapProps> = ({
     return ids;
   };
 
+  // Explicitly type the result of useMemo and use a type guard to avoid "unknown" errors
   const gridPaths = useMemo(() => {
     return Array.from(selectedBaseIds).map(id => {
       const cell = parseBaseName(id);
       if (!cell) return null;
       const poly: [number, number][] = [[cell.lonStart, cell.latStart], [cell.lonEnd, cell.latStart], [cell.lonEnd, cell.latEnd], [cell.lonStart, cell.latEnd], [cell.lonStart, cell.latStart]];
-      return { id, d: path({ type: "Feature", geometry: { type: "Polygon", coordinates: [poly] } } as any) };
-    }).filter(p => p && p.d);
+      const d = path({ type: "Feature", geometry: { type: "Polygon", coordinates: [poly] } } as any);
+      return { id, d };
+    }).filter((p): p is { id: string; d: string } => !!(p && p.d));
   }, [selectedBaseIds, path, cellSize]);
 
+  // Explicitly type the grid line data array to avoid inference issues
   const gridLineData = useMemo(() => {
-    const lines = [];
+    const lines: any[] = [];
     for (let i = -180; i <= 180; i += cellSize) lines.push({ type: 'LineString', coordinates: [[i, -90], [i, 90]] });
     for (let i = -90; i <= 90; i += cellSize) lines.push({ type: 'LineString', coordinates: [[-180, i], [180, i]] });
     return lines;
@@ -259,14 +262,14 @@ const Map: React.FC<MapProps> = ({
           {worldData && <path d={path(worldData.land) || ''} fill="#4b5563" />}
           
           <g stroke="rgba(255, 255, 255, 0.15)" strokeWidth={0.2 / zoomTransform.k} fill="none">
-             {gridLineData.map((l, i) => <path key={i} d={path(l as any) || ''} />)}
+             {gridLineData.map((l, i) => <path key={i} d={path(l) || ''} />)}
           </g>
 
           {chinaData && <path d={path(chinaData.provinces) || ''} fill={mode === 'province' ? "rgba(34, 197, 94, 0.08)" : "none"} stroke="#64748b" strokeWidth={0.5 / zoomTransform.k} />}
           {worldData && <path d={path(worldData.borders) || ''} fill="none" stroke="#e2e8f0" strokeWidth={0.7 / zoomTransform.k} />}
 
           <g fill="rgba(16, 185, 129, 0.6)" stroke="#10b981" strokeWidth={1.2 / zoomTransform.k}>
-            {gridPaths.map(p => p && <path key={p.id} d={p.d} className="pointer-events-none" />)}
+            {gridPaths.map(p => <path key={p.id} d={p.d} className="pointer-events-none" />)}
           </g>
         </g>
         {selection && mode === 'free' && (
